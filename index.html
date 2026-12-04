@@ -1,0 +1,841 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>배수구 위치 알림 팩 · 제16회 생활발명아이디어 경진대회</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css">
+<style>
+:root{
+  --navy:#0B2545; --blue:#1E6FB8; --sky:#9FD3F0; --mist:#E3EFF8; --paper:#F4F8FC;
+  --orange:#FF6D00; --peach:#FFB27A; --cream:#FFF4EA; --ink:#0B2545; --gray:#5B6B7F;
+  --red:#C2410C; --green:#15803D;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{width:100%;height:100%;background:#000;overflow:hidden;font-family:'Pretendard','Malgun Gothic','Apple SD Gothic Neo',sans-serif;color:var(--ink);word-break:keep-all}
+#viewport{position:fixed;inset:0;display:flex;align-items:center;justify-content:center}
+#stage{position:relative;width:1920px;height:1080px;transform-origin:center center;flex:none}
+.slide{position:absolute;inset:0;background:var(--paper);overflow:hidden;opacity:0;visibility:hidden;transition:opacity .6s ease, transform .6s ease;transform:translateX(40px)}
+.slide.active{opacity:1;visibility:visible;transform:none}
+.slide.past{transform:translateX(-40px)}
+.slide.dark{background:var(--navy);color:#fff}
+
+/* ---------- header ---------- */
+.tag{position:absolute;left:120px;top:72px;height:54px;padding:0 30px;border-radius:27px;background:var(--orange);color:#fff;font-size:28px;font-weight:800;display:flex;align-items:center;letter-spacing:-.5px}
+.title{position:absolute;left:120px;top:142px;font-size:66px;font-weight:800;letter-spacing:-2px;line-height:1.2}
+.dark .title{color:#fff}
+.src{position:absolute;left:120px;bottom:84px;font-size:20px;color:var(--gray)}
+.dark .src{color:var(--sky)}
+
+/* ---------- waves ---------- */
+.waves{position:absolute;left:0;right:0;bottom:0;height:80px;pointer-events:none}
+.waves::before,.waves::after{content:"";position:absolute;left:0;right:0;bottom:0;background-repeat:repeat-x;background-size:1920px 100%;animation:waveX 18s linear infinite}
+.waves::before{height:80px;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1920 80' preserveAspectRatio='none'%3E%3Cpath d='M0 30 C240 5 480 55 720 30 S1200 5 1440 30 S1800 55 1920 30 V80 H0Z' fill='%239FD3F0'/%3E%3C/svg%3E")}
+.waves::after{height:48px;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1920 48' preserveAspectRatio='none'%3E%3Cpath d='M0 18 C320 0 640 36 960 18 S1600 0 1920 18 V48 H0Z' fill='%231E6FB8'/%3E%3C/svg%3E");animation-duration:11s;animation-direction:reverse}
+@keyframes waveX{from{background-position-x:0}to{background-position-x:-1920px}}
+.waves.big{height:470px}
+.waves.big::before{height:470px;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1920 470' preserveAspectRatio='none'%3E%3Cpath d='M0 50 C240 0 480 100 720 50 S1200 0 1440 50 S1800 100 1920 50 V470 H0Z' fill='%239FD3F0'/%3E%3C/svg%3E")}
+.waves.big::after{height:390px;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1920 390' preserveAspectRatio='none'%3E%3Cpath d='M0 36 C320 0 640 72 960 36 S1600 0 1920 36 V390 H0Z' fill='%231E6FB8'/%3E%3C/svg%3E")}
+
+/* ---------- cards / common ---------- */
+.card{position:absolute;background:#fff;border-radius:28px;box-shadow:0 10px 30px rgba(11,37,69,.08)}
+.card.hot{background:var(--cream);outline:6px solid var(--orange)}
+.big-num{font-weight:900;letter-spacing:-4px;line-height:1}
+.o{color:var(--orange)} .b{color:var(--blue)} .g{color:var(--gray)} .r{color:var(--red)} .gr{color:var(--green)} .w{color:#fff}
+.media{position:absolute;border-radius:20px;overflow:hidden;background:var(--mist)}
+.media img,.media video{width:100%;height:100%;object-fit:cover;display:block}
+.media.contain img{object-fit:contain;background:#fff}
+.media.missing img,.media.missing video{display:none}
+.media.missing{display:flex;align-items:center;justify-content:center;border:4px dashed #B7CBE0}
+.media.missing::after{content:"📷 " attr(data-label);font-size:28px;color:var(--gray);text-align:center;padding:20px;white-space:pre-line}
+.media.vid.missing::after{content:"▶ " attr(data-label)}
+.dark .media.missing{background:#13335C;border-color:#3A6EA5}
+.dark .media.missing::after{color:var(--sky)}
+.cap{position:absolute;font-size:21px;color:var(--gray)}
+.dark .cap{color:var(--sky)}
+.pill{display:inline-block;padding:6px 18px;border-radius:999px;font-weight:800;font-size:24px}
+
+/* highlighter emphasis */
+mark.hl{background:linear-gradient(transparent 58%, rgba(255,109,0,.35) 58%) no-repeat;background-size:0% 100%;color:inherit;transition:background-size .9s ease .35s}
+.dark mark.hl{background-image:linear-gradient(transparent 58%, rgba(255,109,0,.55) 58%)}
+.shown mark.hl, .active .enter mark.hl.now{background-size:100% 100%}
+
+/* ---------- reveal animations ---------- */
+[data-step]{opacity:0;transition:opacity .55s ease, transform .65s cubic-bezier(.2,.8,.2,1), clip-path .8s ease}
+[data-step].a-rise{transform:translateY(50px)}
+[data-step].a-pop{transform:scale(.6)}
+[data-step].a-left{transform:translateX(-60px)}
+[data-step].a-right{transform:translateX(60px)}
+[data-step].a-wipe{clip-path:inset(0 100% 0 0)}
+[data-step].shown{opacity:1;transform:none;clip-path:inset(0 0 0 0)}
+.a-pop.shown{animation:popIn .55s cubic-bezier(.2,1.6,.4,1)}
+@keyframes popIn{0%{transform:scale(.6)}70%{transform:scale(1.08)}100%{transform:scale(1)}}
+
+.enter{opacity:0;transform:translateY(40px)}
+.active .enter{animation:enterUp .8s cubic-bezier(.2,.8,.2,1) forwards;animation-delay:var(--d,0s)}
+@keyframes enterUp{to{opacity:1;transform:none}}
+
+.pulse.shown{animation:popIn .55s cubic-bezier(.2,1.6,.4,1), pulse 1.8s ease-in-out .8s infinite}
+.active .pulse.enter{animation:enterUp .8s cubic-bezier(.2,.8,.2,1) var(--d,0s) forwards, pulse 1.8s ease-in-out calc(var(--d,0s) + 1s) infinite}
+.active .pulse:not([data-step]):not(.enter){animation:pulse 1.8s ease-in-out infinite}
+@keyframes pulse{0%,100%{transform:scale(1)}50%{transform:scale(1.06)}}
+.glow.shown{animation:glow 1.6s ease-in-out 2}
+@keyframes glow{0%,100%{box-shadow:0 10px 30px rgba(11,37,69,.08)}50%{box-shadow:0 0 0 14px rgba(255,109,0,.25)}}
+
+/* cone */
+.cone{position:absolute}
+.bob{animation:bob 3.2s ease-in-out infinite}
+@keyframes bob{0%,100%{transform:translateY(0) rotate(-2deg)}50%{transform:translateY(-16px) rotate(2deg)}}
+
+/* ---------- chrome ---------- */
+#progress{position:fixed;left:0;bottom:0;height:5px;background:var(--orange);transition:width .4s ease;z-index:10}
+#counter{position:fixed;right:18px;bottom:12px;font-size:14px;color:rgba(255,255,255,.55);z-index:10;font-family:sans-serif}
+#help{position:fixed;left:18px;bottom:12px;font-size:13px;color:rgba(255,255,255,.45);z-index:10;font-family:sans-serif;transition:opacity 1s}
+#notes{position:fixed;left:0;right:0;bottom:0;max-height:38vh;overflow:auto;background:rgba(11,37,69,.96);color:#fff;font-size:18px;line-height:1.6;padding:18px 26px 28px;z-index:20;display:none;white-space:pre-wrap}
+#notes.on{display:block}
+
+/* ---------- structure simulator ---------- */
+#sim{position:absolute;left:120px;top:270px;width:1000px;height:690px;border-radius:28px;background:#fff;overflow:hidden;box-shadow:0 10px 30px rgba(11,37,69,.08)}
+#sim .ground{position:absolute;left:0;right:0;top:600px;height:90px;background:#C9D3DE}
+#sim .grate{position:absolute;left:120px;top:596px;width:220px;height:14px;background:repeating-linear-gradient(90deg,#3B4A5C 0 14px,#C9D3DE 14px 22px)}
+#sim .water{position:absolute;left:0;right:0;bottom:90px;height:0;background:linear-gradient(#5FB0E6cc,#1E6FB8dd);transition:height 1.6s cubic-bezier(.4,0,.2,1)}
+#sim .water::before{content:"";position:absolute;left:0;right:0;top:-10px;height:20px;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 200 20' preserveAspectRatio='none'%3E%3Cpath d='M0 10 C50 0 50 20 100 10 S150 0 200 10 V20 H0Z' fill='%235FB0E6'/%3E%3C/svg%3E") repeat-x;background-size:200px 20px;animation:waveX2 4s linear infinite}
+@keyframes waveX2{to{background-position-x:-200px}}
+#sim .base{position:absolute;left:560px;top:560px;width:200px;height:44px;border-radius:10px;background:var(--navy);z-index:3}
+#sim .bellows{position:absolute;left:600px;width:120px;bottom:120px;height:0;z-index:2;
+  background:repeating-linear-gradient(180deg,#FF9A4D 0 16px,#FFC9A0 16px 32px);
+  clip-path:polygon(0 0,100% 0,100% 100%,0 100%);border-radius:10px;transition:height 1.6s cubic-bezier(.4,0,.2,1)}
+#sim .head{position:absolute;left:585px;width:150px;height:210px;z-index:4;transition:top 1.6s cubic-bezier(.4,0,.2,1), transform 1.2s ease;transform-origin:50% 100%}
+#sim .head.folded{transform:scaleY(.22)}
+#sim .lbl{position:absolute;font-size:24px;font-weight:800;color:var(--navy);z-index:5;transition:top 1.6s cubic-bezier(.4,0,.2,1)}
+#sim .ruler{position:absolute;left:880px;top:60px;width:70px;height:540px;border-left:4px solid #8FA3B8;z-index:5}
+#sim .ruler i{position:absolute;left:0;width:22px;border-top:3px solid #8FA3B8}
+#sim .state{position:absolute;left:40px;top:30px;font-size:34px;font-weight:900;z-index:6}
+#simCtl{position:absolute;left:150px;top:900px;width:940px;display:flex;align-items:center;gap:24px;font-size:24px;color:var(--gray);z-index:7}
+#simCtl input{flex:1;accent-color:var(--orange);height:30px}
+#camSrc{position:fixed;width:1px;height:1px;opacity:0;pointer-events:none;left:-10px;top:-10px}
+#cam{position:fixed;right:20px;bottom:calc(6px + 2cm);width:16.5vw;max-width:330px;aspect-ratio:4/3;transform:scaleX(-1);z-index:15;display:none;pointer-events:none;filter:drop-shadow(0 4px 10px rgba(0,0,0,.35))}
+#cam.on{display:block}
+#cam.plain{border-radius:16px;border:3px solid #fff}
+/* 발표 시간 카운트다운 */
+#timer{position:fixed;right:16px;top:12px;z-index:25;font-family:Consolas,'Courier New',monospace;font-size:22px;font-weight:700;letter-spacing:2px;
+  padding:4px 12px;border-radius:8px;background:rgba(11,37,69,.72);color:#7CFFB2;font-variant-numeric:tabular-nums;pointer-events:none;
+  text-shadow:0 0 6px rgba(124,255,178,.6)}
+#timer.idle{opacity:.45}
+#timer.warn{color:#FFD54F;text-shadow:0 0 6px rgba(255,213,79,.6)}
+#timer.over{color:#FF5A5A;text-shadow:0 0 6px rgba(255,90,90,.7)}
+/* 연속촬영처럼 넘어가는 사진 */
+.media.flip img{position:absolute;inset:0;opacity:0;transition:opacity .2s}
+.media.flip img.on{opacity:1}
+.media.contain{background:#F4F8FC}
+.media.contain img{background:transparent!important}
+/* 작품 그림: 고깔이 떠올랐다 내려옴 */
+.pk{position:absolute}
+.pk .top{animation:pkUp 3.2s ease-in-out infinite}
+.pk .bel{transform-box:fill-box;transform-origin:50% 100%;animation:pkBel 3.2s ease-in-out infinite}
+@keyframes pkUp{0%,100%{transform:translateY(0)}50%{transform:translateY(-16px)}}
+@keyframes pkBel{0%,100%{transform:scaleY(1)}50%{transform:scaleY(1.05)}}
+/* 더 연구할 점 그림 */
+.rs{display:flex;align-items:center;gap:28px;height:112px}
+.rs svg{width:150px;height:100px;flex:none;background:#13335C;border-radius:16px}
+/* 표지 고깔 꼭짓점 LED */
+.led{animation:ledBlink 1s steps(1,end) infinite}
+.led-glow{animation:ledGlow 1s steps(1,end) infinite}
+@keyframes ledBlink{0%{fill:#FF1A1A}50%{fill:#5A0A0A}}
+@keyframes ledGlow{0%{opacity:.75}50%{opacity:0}}
+/* ---------- 사진 넣기 모드 ---------- */
+#editBar{position:fixed;left:12px;top:12px;z-index:30;display:flex;gap:8px;opacity:.18;transition:opacity .3s;font-family:'Pretendard','Malgun Gothic',sans-serif}
+#editBar:hover,body.editing #editBar{opacity:1}
+#editBar button{font:inherit;font-size:15px;font-weight:700;padding:8px 14px;border:0;border-radius:10px;cursor:pointer;background:#fff;color:#0B2545;box-shadow:0 2px 8px rgba(0,0,0,.3)}
+#editBar #btnEdit.on{background:#FF6D00;color:#fff}
+#editBar #btnSave{display:none;background:#15803D;color:#fff}
+body.editing #editBar #btnSave{display:inline-block}
+#editMsg{display:none;position:fixed;left:50%;bottom:24px;transform:translateX(-50%);z-index:29;background:#FF6D00;color:#fff;font:700 16px 'Pretendard','Malgun Gothic',sans-serif;padding:8px 18px;border-radius:10px}
+body.editing #editMsg{display:block}
+body.editing [data-step]{opacity:1!important;transform:none!important;clip-path:none!important}
+body.editing .media{cursor:pointer}
+body.editing .media::before{content:"📷 클릭해서 선택";position:absolute;inset:0;z-index:5;display:flex;align-items:flex-end;justify-content:center;padding-bottom:14px;font-size:24px;font-weight:800;color:#fff;text-shadow:0 1px 4px #000;background:rgba(255,109,0,.18);outline:5px solid #FF6D00;outline-offset:-5px;border-radius:inherit}
+body.editing .media.sel::before{content:"✋ 끌어서 위치 이동";background:rgba(30,111,184,.12);outline:7px solid #1E6FB8;outline-offset:-7px;cursor:grab}
+body.editing .media.missing.sel::before{content:"📷 「바꾸기」로 사진 넣기"}
+#slotBar{position:fixed;z-index:31;display:none;gap:6px;background:#0B2545;padding:8px;border-radius:12px;box-shadow:0 6px 20px rgba(0,0,0,.4);font-family:'Pretendard','Malgun Gothic',sans-serif}
+#slotBar.on{display:flex}
+#slotBar button{font:inherit;font-size:14px;font-weight:700;padding:7px 10px;border:0;border-radius:8px;cursor:pointer;background:#fff;color:#0B2545;white-space:nowrap}
+#slotBar button.del{background:#C2410C;color:#fff}
+
+/* 사진: 빠르게 넘어가며 천천히 확대·이동 */
+.media.flip img{transition:opacity .08s linear}
+.media.flip img,.media.kb img{animation:kbMove 7s ease-in-out infinite alternate;transform-origin:50% 50%}
+@keyframes kbMove{0%{transform:scale(1.02) translate(0,0)}50%{transform:scale(1.12) translate(-2.5%,-1.5%)}100%{transform:scale(1.06) translate(2.5%,1.5%)}}
+.media.vid video.talk{object-fit:contain;background:#000}
+.media .credit{position:absolute;right:0;bottom:0;z-index:2;padding:2px 8px;border-top-left-radius:8px;background:rgba(11,37,69,.72);color:#fff;font-size:13px;line-height:1.4;white-space:nowrap}
+.media.missing .credit{display:none}
+</style>
+</head>
+<body>
+<div id="viewport"><div id="stage">
+
+<!-- ===================== 1. 표지 ===================== -->
+<section class="slide" data-title="표지">
+  <div class="waves big"></div>
+<svg class="pk" style="position:absolute;left:1440px;top:420px;width:300px;height:640px;overflow:visible" viewBox="0 0 300 640">
+    <defs>
+      <radialGradient id="ledG1"><stop offset="0" stop-color="#FF3B3B"/><stop offset="1" stop-color="#FF0000" stop-opacity="0"/></radialGradient>
+      <pattern id="ledG1b" width="50" height="18" patternUnits="userSpaceOnUse"><rect width="50" height="9" fill="#FF9A4D"/><rect y="9" width="50" height="9" fill="#FFD2AE"/></pattern>
+    </defs>
+    <!-- 물속 부분: 바닥의 막힌 배수구 · 본체 · 주름관 -->
+    <g opacity=".78">
+      <polygon points="18,632 58,584 296,584 262,632" fill="#2B3A4C" stroke="#9FB3C8" stroke-width="2"/>
+      <g stroke="#0E1621" stroke-width="6"><line x1="50" y1="626" x2="86" y2="590"/><line x1="78" y1="626" x2="114" y2="590"/><line x1="106" y1="626" x2="142" y2="590"/><line x1="134" y1="626" x2="170" y2="590"/><line x1="162" y1="626" x2="198" y2="590"/><line x1="190" y1="626" x2="226" y2="590"/><line x1="218" y1="626" x2="254" y2="590"/><line x1="246" y1="626" x2="278" y2="592"/></g>
+      <ellipse cx="62" cy="606" rx="17" ry="6" fill="#8B5A2B" transform="rotate(-14 62 606)"/>
+      <ellipse cx="236" cy="602" rx="15" ry="5" fill="#6B8E23" transform="rotate(16 236 602)"/>
+      <path d="M244 618 q8 -16 26 -9 q9 4 3 11 z" fill="#E8EEF4" stroke="#B7CBE0" stroke-width="1.5"/>
+      <ellipse cx="96" cy="624" rx="14" ry="5" fill="#A0522D" transform="rotate(-6 96 624)"/>
+      <ellipse cx="208" cy="626" rx="11" ry="4" fill="#556B2F"/>
+      <rect x="84" y="546" width="132" height="40" rx="9" fill="#0B2545" stroke="#9FD3F0" stroke-width="2"/>
+      <circle cx="100" cy="566" r="4.5" fill="#9FB3C8"/><circle cx="200" cy="566" r="4.5" fill="#9FB3C8"/>
+      <rect class="bel" x="125" y="226" width="50" height="322" rx="6" fill="url(#ledG1b)"/>
+    </g>
+    <!-- 수면에 뜬 고깔 + LED -->
+    <g class="top">
+      <ellipse cx="150" cy="222" rx="74" ry="12" fill="#FFB27A"/>
+      <path d="M150 20 L218 218 H82Z" fill="#FF6D00"/>
+      <path d="M130.2 80 L169.8 80 L178.05 105 L121.95 105Z M108.75 145 L191.25 145 L199.5 170 L100.5 170Z" fill="#fff"/>
+      <circle class="led-glow" cx="150" cy="20" r="30" fill="url(#ledG1)"/>
+      <circle class="led" cx="150" cy="20" r="8" fill="#FF1A1A" stroke="#7A0000" stroke-width="1.5"/>
+    </g>
+  </svg>
+  <div class="enter" style="--d:.1s;position:absolute;left:140px;top:120px;font-size:34px;font-weight:800;color:var(--blue)">제16회 생활발명아이디어 경진대회 · 본선 발표</div>
+  <div class="enter" style="--d:.3s;position:absolute;left:140px;top:190px;font-size:74px;font-weight:600;letter-spacing:-2px">물이 차오르면</div>
+  <div class="enter" style="--d:.5s;position:absolute;left:140px;top:280px;font-size:118px;font-weight:900;letter-spacing:-4px;color:var(--orange)">스스로 떠오르는</div>
+  <div class="enter" style="--d:.7s;position:absolute;left:140px;top:420px;font-size:128px;font-weight:900;letter-spacing:-5px">배수구 위치 알림 팩</div>
+</section>
+
+<!-- ===================== 2. 발명 동기 ===================== -->
+<section class="slide" data-title="발명 동기 ① 거제 폭우">
+  <div class="tag">01 발명 동기</div>
+  <div class="title">2026년 8월, 물에 잠긴 거제</div>
+  <figure class="media enter" style="--d:.2s;left:120px;top:280px;width:1000px;height:563px" data-label="그린피스 거제 침수 사진">
+    <img src="media/news/greenpeace.jpg" alt="거제 고현버스터미널 인근 침수 현장" onerror="this.parentNode.classList.add('missing')">
+  </figure>
+  <div class="cap" style="left:120px;top:858px">거제 고현버스터미널 인근 침수 현장 © Sungwoo Lee / Greenpeace</div>
+  <div data-step="1" class="a-pop" style="position:absolute;left:1200px;top:270px">
+    <div class="big-num o" style="font-size:150px"><span class="count" data-to="956.1" data-dec="1">0</span><span style="font-size:80px">mm</span></div>
+    <div style="font-size:34px;margin-top:14px">나흘 누적 강수량 · <mark class="hl">전국 최다</mark></div>
+  </div>
+  <div data-step="2" class="a-pop" style="position:absolute;left:1200px;top:530px">
+    <div class="big-num b" style="font-size:110px"><span class="count" data-to="124.5" data-dec="1">0</span><span style="font-size:60px">mm</span></div>
+    <div style="font-size:32px;margin-top:12px">1시간 최대 강수량 · 200년에 한 번 수준</div>
+  </div>
+  <div data-step="3" class="a-rise" style="position:absolute;left:1200px;top:760px;font-size:34px;line-height:1.55;font-weight:700">
+    도심 상가 · 지하주차장 · 도로 침수<br><span class="r">피해 신고 2,574건</span>
+  </div>
+  <div class="src">출처: 뉴스핌(2026.8.18.), 그린피스 현장 기록(2026.8.)</div>
+  <div class="waves"></div>
+</section>
+
+<!-- ===================== 3. 문제의 원인 ===================== -->
+<section class="slide" data-title="발명 동기 ② 문제의 원인">
+  <div class="tag">01 발명 동기</div>
+  <div class="title">막힌 배수구, 물속에 숨은 배수구</div>
+  <div class="card enter" style="--d:.15s;left:120px;top:280px;width:780px;height:650px;border-left:16px solid var(--orange)">
+    <div style="position:absolute;left:60px;top:50px;font-size:38px;font-weight:800">배수구가 막히면 침수 높이</div>
+    <div class="big-num o pulse enter" style="--d:.5s;position:absolute;left:50px;top:110px;font-size:230px">2배↑</div>
+    <div style="position:absolute;left:60px;top:380px;font-size:34px;line-height:1.6">낙엽 · 쓰레기 → 물이 <b>역류</b>하거나<br>빠지지 않음</div>
+    <div style="position:absolute;left:60px;top:560px;font-size:21px" class="g">국립재난안전연구원 실험(2015) · YTN 보도(2023.6.28.)</div>
+  </div>
+  <figure class="media" data-step="1" style="left:980px;top:280px;width:820px;height:556px" data-label="연합뉴스 침수 도로 사진">
+    <img class="a" src="media/news/yna.jpg" alt="침수 도로에서 빗물받이를 여는 모습" onerror="this.parentNode.classList.add('missing')">
+  </figure>
+  <div class="cap" data-step="1" style="left:980px;top:846px">침수된 도로에서 빗물받이를 찾아 여는 모습 ⓒ연합뉴스</div>
+  <div data-step="2" class="a-wipe" style="position:absolute;left:980px;top:890px;font-size:38px;font-weight:800;color:var(--blue)">수위 ↑ → 배수구 위치 안 보임 → <mark class="hl">이물질 제거 불가</mark></div>
+  <div class="waves"></div>
+</section>
+
+<!-- ===================== 4. 기존 방법 ===================== -->
+<section class="slide" data-title="기존 방법의 한계">
+  <div class="tag">02 기존 방법 조사</div>
+  <div class="title">이미 있는 표시, 하지만 모두 바닥에</div>
+
+  <div class="card a-rise" data-step="1" style="left:120px;top:262px;width:320px;height:500px">
+    <figure class="media contain" style="left:20px;top:20px;width:280px;height:220px" data-label="거제시 표식"><img src="media/news/hansan.png" alt="거제시 빗물받이 표식" onerror="this.parentNode.classList.add('missing')"><span class="credit">ⓒ한산신문</span></figure>
+    <div style="position:absolute;left:24px;top:256px;font-size:28px;font-weight:800">거제시 반사지 표식</div>
+    <div style="position:absolute;left:24px;top:300px;font-size:22px" class="g">2025 · 상습 침수지역</div>
+    <div style="position:absolute;left:24px;top:345px;font-size:24px;line-height:1.5" class="r">✕ 흙이 묻으면 확인 어려움<br>✕ 한눈에 안 들어옴<br>✕ 물에 잠기면 안 보임</div>
+  </div>
+  <div class="card a-rise" data-step="2" style="left:460px;top:262px;width:320px;height:500px">
+    <figure class="media contain" style="left:20px;top:20px;width:280px;height:220px" data-label="용인시 표시판"><img src="media/news/mt.jpg" alt="용인시 빗물받이 위치표시판" onerror="this.parentNode.classList.add('missing')"><span class="credit">ⓒ머니투데이(사진 용인시)</span></figure>
+    <div style="position:absolute;left:24px;top:256px;font-size:28px;font-weight:800">용인시 위치표시판</div>
+    <div style="position:absolute;left:24px;top:300px;font-size:22px" class="g">2026 · 침수 취약지역 300곳</div>
+    <div style="position:absolute;left:24px;top:345px;font-size:24px;line-height:1.5" class="r">✕ 연석에 고정<br>✕ 깊은 물에선 함께 잠김</div>
+  </div>
+  <div class="card a-rise" data-step="3" style="left:800px;top:262px;width:320px;height:500px">
+    <figure class="media" style="left:20px;top:20px;width:280px;height:220px" data-label="투수 그레이팅 사진"><img src="media/news/kyeongin.jpg" alt="친환경 투수 그레이팅 설치 모습" onerror="this.parentNode.classList.add('missing')"><span class="credit">ⓒ경인일보</span></figure>
+    <div style="position:absolute;left:24px;top:256px;font-size:28px;font-weight:800">친환경 투수 그레이팅</div>
+    <div style="position:absolute;left:24px;top:300px;font-size:22px" class="g">빗물받이 덮개 교체형</div>
+    <div style="position:absolute;left:24px;top:345px;font-size:24px;line-height:1.5" class="r">✕ 덮개 전체 교체<br>✕ 비싼 가격 → 경제성↓<br>✕ 위치 알림 기능 없음</div>
+  </div>
+  <div class="card a-rise" data-step="4" style="left:1140px;top:262px;width:320px;height:500px">
+    <figure class="media contain" style="left:20px;top:20px;width:280px;height:220px" data-label="인천시 맨홀 부표"><img src="media/news/asiae.jpg" alt="인천시 맨홀 부표 장치 도면" onerror="this.parentNode.classList.add('missing')"><span class="credit">ⓒ아시아경제(특허 도면)</span></figure>
+    <div style="position:absolute;left:24px;top:256px;font-size:28px;font-weight:800">인천시 맨홀 부표</div>
+    <div style="position:absolute;left:24px;top:300px;font-size:22px" class="g">2023 특허 등록</div>
+    <div style="position:absolute;left:24px;top:345px;font-size:24px;line-height:1.5" class="g">△ 부력 사용은 같음<br>△ 맨홀 안 · 추락 예방용</div>
+  </div>
+  <div class="card a-rise" data-step="5" style="left:1480px;top:262px;width:320px;height:500px">
+    <div style="position:absolute;left:20px;top:20px;width:280px;height:220px;border-radius:20px;background:var(--cream);display:flex;align-items:center;justify-content:center">
+      <svg viewBox="0 0 120 200" style="height:170px"><path d="M60 0 L118 196 H2Z" fill="#FF6D00"/><path d="M36 80 L84 80 L93 110 L27 110Z M19 140 L101 140 L110 170 L10 170Z" fill="#fff"/></svg>
+    </div>
+    <div style="position:absolute;left:24px;top:256px;font-size:28px;font-weight:800">접이식 라바콘</div>
+    <div style="position:absolute;left:24px;top:300px;font-size:22px" class="g">등록특허 제10-0657460호</div>
+    <div style="position:absolute;left:24px;top:345px;font-size:24px;line-height:1.5" class="r">✕ 사람이 직접 펴서<br>&nbsp;&nbsp;&nbsp;세워야 함</div>
+  </div>
+
+  <div class="card a-rise glow" data-step="6" style="left:120px;top:790px;width:1680px;height:150px;background:var(--navy)">
+    <div style="position:absolute;left:48px;top:22px;font-size:25px;color:var(--sky)">2026.11.26. 행정안전부 '빗물받이 위치 알림 표시' 표준 배포 → 역시 바닥에 붙이는 스티커형</div>
+    <div style="position:absolute;left:48px;top:66px;font-size:46px;font-weight:900;color:#fff">물이 찰수록 <mark class="hl" style="color:var(--peach)">위로 떠오르는 표시</mark>는 없음</div>
+  </div>
+  <div class="src" style="bottom:88px;font-size:17px">출처: 한산신문(2025.6.13.) · 머니투데이(2026.9.14., 사진 용인시) · 아시아경제(2023.8.8.) · 연합뉴스(2026.11.26.) · 경인일보(2023.11.16., 투수 그레이팅) · 구글 특허</div>
+  <div class="waves"></div>
+</section>
+
+<!-- ===================== 5. 아이디어를 찾은 과정 ===================== -->
+<section class="slide" data-title="아이디어를 찾은 과정">
+  <div class="tag">03 아이디어 찾기</div>
+  <div class="title">내가 정한 조건 4가지</div>
+  <div class="enter" style="--d:.1s;position:absolute;left:120px;top:236px;font-size:28px" class="g"><span class="g">정보 검색: 거제 폭우 뉴스 · 빗물받이 기사 · 제품 홈페이지 · 구글 특허</span></div>
+  <div class="card a-pop" data-step="1" style="left:120px;top:300px;width:390px;height:330px;text-align:center">
+    <div class="big-num o" style="font-size:90px;margin-top:34px">1</div>
+    <div style="font-size:40px;font-weight:900;margin-top:20px">평소엔 납작하게</div>
+    <div style="font-size:27px;margin-top:14px" class="g">사람·차 통행 방해 없음</div>
+  </div>
+  <div class="card a-pop" data-step="2" style="left:550px;top:300px;width:390px;height:330px;text-align:center">
+    <div class="big-num b" style="font-size:90px;margin-top:34px">2</div>
+    <div style="font-size:40px;font-weight:900;margin-top:20px">전기 없이</div>
+    <div style="font-size:27px;margin-top:14px" class="g">정전에도 작동</div>
+  </div>
+  <div class="card a-pop" data-step="3" style="left:980px;top:300px;width:390px;height:330px;text-align:center">
+    <div class="big-num o" style="font-size:90px;margin-top:34px">3</div>
+    <div style="font-size:40px;font-weight:900;margin-top:20px">어디서나 잘 보이게</div>
+    <div style="font-size:27px;margin-top:14px" class="g">밤 · 흙탕물 속에서도</div>
+  </div>
+  <div class="card a-pop" data-step="4" style="left:1410px;top:300px;width:390px;height:330px;text-align:center">
+    <div class="big-num b" style="font-size:90px;margin-top:34px">4</div>
+    <div style="font-size:40px;font-weight:900;margin-top:20px">여러 번 다시</div>
+    <div style="font-size:27px;margin-top:14px" class="g">소모품 없이 재사용</div>
+  </div>
+  <!-- idea combine -->
+  <div data-step="5" class="a-rise" style="position:absolute;left:120px;top:680px;width:1680px;height:270px">
+    <div style="position:absolute;left:0;top:0;font-size:34px;font-weight:800" class="b">아이디어 떠올리기: 익숙한 물건 두 개를 합치기</div>
+    <div class="card" style="left:0;top:64px;width:500px;height:190px;display:flex;align-items:center;gap:26px;padding:0 34px">
+      <svg viewBox="0 0 120 200" style="height:140px;flex:none"><path d="M60 0 L118 196 H2Z" fill="#FF6D00"/><path d="M36 80 L84 80 L93 110 L27 110Z M19 140 L101 140 L110 170 L10 170Z" fill="#fff"/></svg>
+      <div style="font-size:32px;font-weight:800;line-height:1.35">접이식 안전 고깔<br><span class="g" style="font-size:24px;font-weight:500">→ 접었다 펴지는 표시</span></div>
+    </div>
+    <div style="position:absolute;left:530px;top:110px;font-size:90px;font-weight:900" class="o">+</div>
+    <div class="card" style="left:620px;top:64px;width:500px;height:190px;display:flex;align-items:center;gap:26px;padding:0 34px">
+      <div style="width:140px;height:70px;border-radius:14px;background:#fff;border:4px solid #B7CBE0;flex:none;box-shadow:inset 0 -18px 0 #CFE8F7"></div>
+      <div style="font-size:32px;font-weight:800;line-height:1.35">물에 뜨는 스티로폼<br><span class="g" style="font-size:24px;font-weight:500">→ 물이 차면 저절로 작동</span></div>
+    </div>
+    <div style="position:absolute;left:1150px;top:110px;font-size:90px;font-weight:900" class="o">=</div>
+    <div class="card hot pulse" data-step="6" style="left:1240px;top:64px;width:440px;height:190px;display:flex;align-items:center;justify-content:center;font-size:40px;font-weight:900;text-align:center;line-height:1.3">스스로 떠오르는<br><span class="o">배수구 알림 표시</span></div>
+  </div>
+  <div class="waves"></div>
+</section>
+
+<!-- ===================== 6. 아이디어 발전 ===================== -->
+<section class="slide" data-title="아이디어 발전 과정">
+  <div class="tag">04 아이디어 발전</div>
+  <div class="title">계산 → 수정 → 다시 수정</div>
+
+  <div class="card a-rise" data-step="1" style="left:120px;top:262px;width:500px;height:700px">
+    <div style="position:absolute;left:34px;top:30px;font-size:28px;font-weight:800" class="b">1차 작품</div>
+    <div style="position:absolute;left:34px;top:72px;font-size:34px;font-weight:900">스프링 고깔 + 스티로폼 걸쇠</div>
+    <figure class="media contain flip" style="left:34px;top:140px;width:432px;height:340px" data-int="230" data-label="1차 작품 사진"><img src="media/v1/20261203_230348947_26.jpg" alt="1차 작품 사진" class="on" onerror="this.parentNode.classList.add('missing')"><img src="media/v1/20261203_230348947_27.jpg" alt="1차 작품 사진" onerror="this.parentNode.classList.add('missing')"><img src="media/v1/20261203_230348947_28.jpg" alt="1차 작품 사진" onerror="this.parentNode.classList.add('missing')"><img src="media/v1/20261203_230348947_29.jpg" alt="1차 작품 사진" onerror="this.parentNode.classList.add('missing')"><img src="media/v1/20261203_230411566.jpg" alt="1차 작품 사진" onerror="this.parentNode.classList.add('missing')"><img src="media/v1/20261203_230411566_01.jpg" alt="1차 작품 사진" onerror="this.parentNode.classList.add('missing')"><img src="media/v1/20261203_230411566_02.jpg" alt="1차 작품 사진" onerror="this.parentNode.classList.add('missing')"><img src="media/v1/20261203_230411566_03.jpg" alt="1차 작품 사진" onerror="this.parentNode.classList.add('missing')"><img src="media/v1/20261203_230411566_04.jpg" alt="1차 작품 사진" onerror="this.parentNode.classList.add('missing')"><img src="media/v1/20261203_230411566_05.jpg" alt="1차 작품 사진" onerror="this.parentNode.classList.add('missing')"><img src="media/v1/20261203_230411566_06.jpg" alt="1차 작품 사진" onerror="this.parentNode.classList.add('missing')"><img src="media/v1/20261203_230411566_07.jpg" alt="1차 작품 사진" onerror="this.parentNode.classList.add('missing')"><img src="media/v1/20261203_230426652_02.jpg" alt="1차 작품 사진" onerror="this.parentNode.classList.add('missing')"><img src="media/v1/20261203_230426652_03.jpg" alt="1차 작품 사진" onerror="this.parentNode.classList.add('missing')"><img src="media/v1/20261203_230426652_04.jpg" alt="1차 작품 사진" onerror="this.parentNode.classList.add('missing')"><img src="media/v1/20261203_230426652_05.jpg" alt="1차 작품 사진" onerror="this.parentNode.classList.add('missing')"><img src="media/v1/20261203_230426652_06.jpg" alt="1차 작품 사진" onerror="this.parentNode.classList.add('missing')"><img src="media/v1/20261203_230426652_07.jpg" alt="1차 작품 사진" onerror="this.parentNode.classList.add('missing')"><img src="media/v1/20261203_230426652_08.jpg" alt="1차 작품 사진" onerror="this.parentNode.classList.add('missing')"><img src="media/v1/20261203_230426652_09.jpg" alt="1차 작품 사진" onerror="this.parentNode.classList.add('missing')"><img src="media/v1/20261203_230426652_10.jpg" alt="1차 작품 사진" onerror="this.parentNode.classList.add('missing')"><img src="media/v1/20261203_230426652_11.jpg" alt="1차 작품 사진" onerror="this.parentNode.classList.add('missing')"><img src="media/v1/20261203_230426652_12.jpg" alt="1차 작품 사진" onerror="this.parentNode.classList.add('missing')"><img src="media/v1/20261203_230426652_13.jpg" alt="1차 작품 사진" onerror="this.parentNode.classList.add('missing')"><img src="media/v1/20261203_230426652_14.jpg" alt="1차 작품 사진" onerror="this.parentNode.classList.add('missing')"><img src="media/v1/20261203_230426652_15.jpg" alt="1차 작품 사진" onerror="this.parentNode.classList.add('missing')"><img src="media/v1/20261203_230426652_16.jpg" alt="1차 작품 사진" onerror="this.parentNode.classList.add('missing')"></figure>
+    <div style="position:absolute;left:34px;top:510px;width:432px;font-size:28px;line-height:1.6">부력으로 걸쇠가 열리고 팩 안에 있는 스티로폼이 올라가며 그 밑에 연결된 비닐이 올라가 고깔 모양을 만듦</div>
+  </div>
+  <svg data-step="2" class="a-left" style="position:absolute;left:628px;top:580px;width:84px;height:60px" viewBox="0 0 90 60"><path d="M0 20 H55 V0 L90 30 L55 60 V40 H0Z" fill="#9FD3F0"/></svg>
+  <div class="card a-rise" data-step="2" style="left:720px;top:262px;width:500px;height:700px">
+    <div style="position:absolute;left:34px;top:30px;font-size:28px;font-weight:800" class="b">2차 작품</div>
+    <div style="position:absolute;left:34px;top:72px;font-size:34px;font-weight:900">지레식 걸쇠</div>
+    <figure class="media contain flip" style="left:34px;top:140px;width:432px;height:340px" data-int="230" data-label="2차 작품 사진"><img src="media/v2/20261203_230348947_05.jpg" alt="2차 작품 사진" class="on" onerror="this.parentNode.classList.add('missing')"><img src="media/v2/20261203_230348947_06.jpg" alt="2차 작품 사진" onerror="this.parentNode.classList.add('missing')"><img src="media/v2/20261203_230348947_07.jpg" alt="2차 작품 사진" onerror="this.parentNode.classList.add('missing')"><img src="media/v2/20261203_230348947_08.jpg" alt="2차 작품 사진" onerror="this.parentNode.classList.add('missing')"><img src="media/v2/20261203_230348947_09.jpg" alt="2차 작품 사진" onerror="this.parentNode.classList.add('missing')"><img src="media/v2/20261203_230348947_10.jpg" alt="2차 작품 사진" onerror="this.parentNode.classList.add('missing')"><img src="media/v2/20261203_230348947_11.jpg" alt="2차 작품 사진" onerror="this.parentNode.classList.add('missing')"><img src="media/v2/20261203_230348947_12.jpg" alt="2차 작품 사진" onerror="this.parentNode.classList.add('missing')"><img src="media/v2/20261203_230348947_13.jpg" alt="2차 작품 사진" onerror="this.parentNode.classList.add('missing')"><img src="media/v2/20261203_230348947_14.jpg" alt="2차 작품 사진" onerror="this.parentNode.classList.add('missing')"><img src="media/v2/20261203_230348947_15.jpg" alt="2차 작품 사진" onerror="this.parentNode.classList.add('missing')"><img src="media/v2/20261203_230348947_16.jpg" alt="2차 작품 사진" onerror="this.parentNode.classList.add('missing')"><img src="media/v2/20261203_230348947_17.jpg" alt="2차 작품 사진" onerror="this.parentNode.classList.add('missing')"><img src="media/v2/20261203_230348947_18.jpg" alt="2차 작품 사진" onerror="this.parentNode.classList.add('missing')"><img src="media/v2/20261203_230348947_19.jpg" alt="2차 작품 사진" onerror="this.parentNode.classList.add('missing')"><img src="media/v2/20261203_230348947_20.jpg" alt="2차 작품 사진" onerror="this.parentNode.classList.add('missing')"><img src="media/v2/20261203_230348947_21.jpg" alt="2차 작품 사진" onerror="this.parentNode.classList.add('missing')"><img src="media/v2/20261203_230348947_22.jpg" alt="2차 작품 사진" onerror="this.parentNode.classList.add('missing')"><img src="media/v2/20261203_230348947_23.jpg" alt="2차 작품 사진" onerror="this.parentNode.classList.add('missing')"><img src="media/v2/20261203_230348947_24.jpg" alt="2차 작품 사진" onerror="this.parentNode.classList.add('missing')"><img src="media/v2/20261203_230348947_25.jpg" alt="2차 작품 사진" onerror="this.parentNode.classList.add('missing')"></figure>
+    <div style="position:absolute;left:34px;top:510px;width:432px;font-size:28px;line-height:1.6">1차 작품에서 줄을 연결해 스티로폼판이 좌우로 덜 흔들리도록 함</div>
+  </div>
+  <svg data-step="3" class="a-left" style="position:absolute;left:1228px;top:580px;width:84px;height:60px" viewBox="0 0 90 60"><path d="M0 20 H55 V0 L90 30 L55 60 V40 H0Z" fill="#FF6D00"/></svg>
+  <div class="card hot a-rise glow" data-step="3" style="left:1320px;top:262px;width:480px;height:700px">
+    <div style="position:absolute;left:34px;top:30px;font-size:28px;font-weight:800" class="o">최종 작품</div>
+    <div style="position:absolute;left:34px;top:72px;font-size:34px;font-weight:900">주름관 부력 고깔</div>
+    <figure class="media contain flip" style="left:34px;top:140px;width:412px;height:340px" data-int="230" data-label="최종 작품 사진"><img src="media/v3/20261203_230348947.jpg" alt="최종 작품 사진" class="on" onerror="this.parentNode.classList.add('missing')"><img src="media/v3/20261203_230348947_01.jpg" alt="최종 작품 사진" onerror="this.parentNode.classList.add('missing')"><img src="media/v3/20261203_230348947_02.jpg" alt="최종 작품 사진" onerror="this.parentNode.classList.add('missing')"><img src="media/v3/20261203_230348947_03.jpg" alt="최종 작품 사진" onerror="this.parentNode.classList.add('missing')"><img src="media/v3/20261203_230348947_04.jpg" alt="최종 작품 사진" onerror="this.parentNode.classList.add('missing')"><img src="media/v3/20261203_230411566_08.jpg" alt="최종 작품 사진" onerror="this.parentNode.classList.add('missing')"><img src="media/v3/20261203_230411566_09.jpg" alt="최종 작품 사진" onerror="this.parentNode.classList.add('missing')"><img src="media/v3/20261203_230411566_10.jpg" alt="최종 작품 사진" onerror="this.parentNode.classList.add('missing')"><img src="media/v3/20261203_230411566_11.jpg" alt="최종 작품 사진" onerror="this.parentNode.classList.add('missing')"><img src="media/v3/20261203_230411566_12.jpg" alt="최종 작품 사진" onerror="this.parentNode.classList.add('missing')"><img src="media/v3/20261203_230411566_13.jpg" alt="최종 작품 사진" onerror="this.parentNode.classList.add('missing')"><img src="media/v3/20261203_230411566_14.jpg" alt="최종 작품 사진" onerror="this.parentNode.classList.add('missing')"><img src="media/v3/20261203_230411566_15.jpg" alt="최종 작품 사진" onerror="this.parentNode.classList.add('missing')"><img src="media/v3/20261203_230411566_16.jpg" alt="최종 작품 사진" onerror="this.parentNode.classList.add('missing')"><img src="media/v3/20261203_230411566_17.jpg" alt="최종 작품 사진" onerror="this.parentNode.classList.add('missing')"><img src="media/v3/20261203_230411566_18.jpg" alt="최종 작품 사진" onerror="this.parentNode.classList.add('missing')"><img src="media/v3/20261203_230411566_19.jpg" alt="최종 작품 사진" onerror="this.parentNode.classList.add('missing')"><img src="media/v3/20261203_230411566_20.jpg" alt="최종 작품 사진" onerror="this.parentNode.classList.add('missing')"><img src="media/v3/20261203_230411566_21.jpg" alt="최종 작품 사진" onerror="this.parentNode.classList.add('missing')"><img src="media/v3/20261203_230411566_22.jpg" alt="최종 작품 사진" onerror="this.parentNode.classList.add('missing')"><img src="media/v3/20261203_230411566_23.jpg" alt="최종 작품 사진" onerror="this.parentNode.classList.add('missing')"><img src="media/v3/20261203_230411566_24.jpg" alt="최종 작품 사진" onerror="this.parentNode.classList.add('missing')"><img src="media/v3/20261203_230411566_25.jpg" alt="최종 작품 사진" onerror="this.parentNode.classList.add('missing')"><img src="media/v3/20261203_230411566_26.jpg" alt="최종 작품 사진" onerror="this.parentNode.classList.add('missing')"><img src="media/v3/20261203_230411566_27.jpg" alt="최종 작품 사진" onerror="this.parentNode.classList.add('missing')"><img src="media/v3/20261203_230411566_28.jpg" alt="최종 작품 사진" onerror="this.parentNode.classList.add('missing')"><img src="media/v3/20261203_230411566_29.jpg" alt="최종 작품 사진" onerror="this.parentNode.classList.add('missing')"><img src="media/v3/20261203_230426652.jpg" alt="최종 작품 사진" onerror="this.parentNode.classList.add('missing')"><img src="media/v3/20261203_230426652_01.jpg" alt="최종 작품 사진" onerror="this.parentNode.classList.add('missing')"><img src="media/v3/20261203_230429420.jpg" alt="최종 작품 사진" onerror="this.parentNode.classList.add('missing')"><img src="media/v3/20261203_231246809.jpg" alt="최종 작품 사진" onerror="this.parentNode.classList.add('missing')"><img src="media/v3/20261203_231246809_01.jpg" alt="최종 작품 사진" onerror="this.parentNode.classList.add('missing')"><img src="media/v3/20261203_231246809_02.jpg" alt="최종 작품 사진" onerror="this.parentNode.classList.add('missing')"><img src="media/v3/20261203_231246809_03.jpg" alt="최종 작품 사진" onerror="this.parentNode.classList.add('missing')"><img src="media/v3/20261203_231246809_04.jpg" alt="최종 작품 사진" onerror="this.parentNode.classList.add('missing')"><img src="media/v3/20261203_231246809_05.jpg" alt="최종 작품 사진" onerror="this.parentNode.classList.add('missing')"><img src="media/v3/20261204_000743400.jpg" alt="최종 작품 사진" onerror="this.parentNode.classList.add('missing')"><img src="media/v3/20261204_000743400_01.jpg" alt="최종 작품 사진" onerror="this.parentNode.classList.add('missing')"><img src="media/v3/20261204_000743400_02.jpg" alt="최종 작품 사진" onerror="this.parentNode.classList.add('missing')"><img src="media/v3/20261204_000743400_03.jpg" alt="최종 작품 사진" onerror="this.parentNode.classList.add('missing')"><img src="media/v3/20261204_000743400_04.jpg" alt="최종 작품 사진" onerror="this.parentNode.classList.add('missing')"><img src="media/v3/20261204_011855415.jpg" alt="최종 작품 사진" onerror="this.parentNode.classList.add('missing')"></figure>
+    <div style="position:absolute;left:34px;top:510px;width:412px;font-size:28px;line-height:1.6">스티로폼이 뜨고 고깔이 펴지며 따라 올라감</div>
+  </div>
+  <div class="waves"></div>
+</section>
+
+<!-- ===================== 7. 구조와 원리 (인터랙티브) ===================== -->
+<section class="slide" data-title="구조와 원리" id="s-sim">
+  <div class="tag">05 구조와 원리</div>
+  <div class="title">최종 작품</div>
+  <div id="sim">
+    <div class="state" id="simState">평소: 납작하게 접힘</div>
+    <div class="water" id="simWater"></div>
+    <div class="ground"></div>
+    <div class="grate"></div>
+    <div class="cap" style="left:150px;top:620px;font-size:22px">배수구</div>
+    <div class="bellows" id="simBellows"></div>
+    <div class="base"></div>
+    <svg class="head folded" id="simHead" viewBox="0 0 150 210">
+      <ellipse cx="75" cy="196" rx="74" ry="13" fill="#FFE7D4" stroke="#FF6D00" stroke-width="4"/>
+      <path d="M75 0 L135 190 H15Z" fill="#FF6D00"/>
+      <path d="M52 72 L98 72 L107 102 L43 102Z M35 132 L115 132 L124 162 L26 162Z" fill="#fff"/>
+    </svg>
+    <div class="lbl" id="lHead" style="left:760px">① 고깔 머리<br><span style="font-weight:500;font-size:20px">스티로폼 + 반사 테이프</span></div>
+    <div class="lbl" id="lBel" style="left:760px">② 방수천 주름관<br><span style="font-weight:500;font-size:20px">아래쪽 물구멍</span></div>
+    <div class="lbl" style="left:780px;top:560px">③ 본체</div>
+  </div>
+  <div id="simCtl"><span>물 높이</span><input type="range" min="0" max="100" value="0" id="simRange"><span id="simVal" style="width:80px">0%</span></div>
+
+  <div style="position:absolute;left:1180px;top:270px;width:640px">
+    <div style="font-size:34px;font-weight:900" class="b">작동 순서</div>
+    <div style="font-size:31px;line-height:1.75;margin-top:10px">
+      <div data-step="1" class="a-right">① 물이 차면 고깔 머리가 떠오름</div>
+      <div data-step="2" class="a-right">② 주름관이 늘어나 <mark class="hl">수면을 따라감</mark></div>
+      <div data-step="3" class="a-right">③ 비가 그치면 손으로 눌러 원상복구</div>
+    </div>
+  </div>
+  <div class="waves"></div>
+</section>
+
+<!-- ===================== 8. 사용 모습 ===================== -->
+<section class="slide" data-title="사용 모습">
+  <div class="tag">05 구조와 원리</div>
+  <div class="title">사용 모습</div>
+  <figure class="media contain enter" style="--d:.15s;left:120px;top:270px;width:1120px;height:612px" data-label="생성형 AI 사용 모습 4컷&#10;(assets/ai-4cut.jpg)"><img src="media/ai-4cut.png" alt="생성형 AI로 만든 사용 모습 그림" onerror="this.parentNode.classList.add('missing')"></figure>
+  <div class="cap" style="left:120px;top:892px">※ 생성형 AI로 만든 상상 그림</div>
+  <div style="position:absolute;left:1300px;top:280px;width:520px;font-size:31px;line-height:1.5">
+    <div data-step="1" class="a-right" style="margin-bottom:40px"><span class="pill" style="background:var(--mist)">평소</span><br>배수구 옆 바닥에 고정</div>
+    <div data-step="2" class="a-right" style="margin-bottom:40px"><span class="pill" style="background:var(--cream);color:var(--orange)">비가 많이 오면</span><br>물이 차오르며 <mark class="hl">자동으로 떠오름</mark></div>
+    <div data-step="3" class="a-right"><span class="pill" style="background:var(--mist)">비가 그치면</span><br>비가 그치면 손으로 눌러 원상복구</div>
+  </div>
+  <div class="waves"></div>
+</section>
+
+<!-- ===================== 9. 시제품 제작 ===================== -->
+<section class="slide" data-title="시제품 제작">
+  <div class="tag">06 시제품 제작</div>
+  <div class="title">직접 만든 시제품</div>
+  <figure class="media a-rise flip" data-step="1" style="left:120px;top:270px;width:540px;height:580px" data-int="900" data-label="재료 사진"><img src="media/v3/20261203_230429420.jpg" alt="재료" class="on" onerror="this.parentNode.classList.add('missing')"><img src="media/v3/20261204_011855415.jpg" alt="재료" onerror="this.parentNode.classList.add('missing')"></figure>
+  <figure class="media a-rise flip" data-step="2" style="left:690px;top:270px;width:540px;height:580px" data-int="230" data-label="고깔 사진"><img src="media/v3/20261203_231246809.jpg" alt="고깔" class="on" onerror="this.parentNode.classList.add('missing')"><img src="media/v3/20261203_231246809_01.jpg" alt="고깔" onerror="this.parentNode.classList.add('missing')"><img src="media/v3/20261203_231246809_02.jpg" alt="고깔" onerror="this.parentNode.classList.add('missing')"><img src="media/v3/20261203_231246809_03.jpg" alt="고깔" onerror="this.parentNode.classList.add('missing')"><img src="media/v3/20261203_231246809_04.jpg" alt="고깔" onerror="this.parentNode.classList.add('missing')"><img src="media/v3/20261203_231246809_05.jpg" alt="고깔" onerror="this.parentNode.classList.add('missing')"><img src="media/v3/20261204_000743400.jpg" alt="고깔" onerror="this.parentNode.classList.add('missing')"><img src="media/v3/20261204_000743400_01.jpg" alt="고깔" onerror="this.parentNode.classList.add('missing')"><img src="media/v3/20261204_000743400_02.jpg" alt="고깔" onerror="this.parentNode.classList.add('missing')"><img src="media/v3/20261204_000743400_03.jpg" alt="고깔" onerror="this.parentNode.classList.add('missing')"><img src="media/v3/20261204_000743400_04.jpg" alt="고깔" onerror="this.parentNode.classList.add('missing')"></figure>
+  <figure class="media flip a-pop" data-step="3" style="left:1260px;top:270px;width:540px;height:580px;outline:6px solid var(--orange)" data-label="완성품 사진"><img src="media/v3/20261203_231246809.jpg" alt="완성품" class="on" onerror="this.parentNode.classList.add('missing')"><img src="media/v3/20261203_231246809_01.jpg" alt="완성품" onerror="this.parentNode.classList.add('missing')"><img src="media/v3/20261203_231246809_02.jpg" alt="완성품" onerror="this.parentNode.classList.add('missing')"><img src="media/v3/20261203_231246809_03.jpg" alt="완성품" onerror="this.parentNode.classList.add('missing')"><img src="media/v3/20261203_231246809_04.jpg" alt="완성품" onerror="this.parentNode.classList.add('missing')"><img src="media/v3/20261203_231246809_05.jpg" alt="완성품" onerror="this.parentNode.classList.add('missing')"></figure>
+  <div data-step="1" class="a-rise" style="position:absolute;left:120px;top:870px;width:540px;text-align:center;font-size:34px;font-weight:800;border-top:4px solid #B7CBE0;padding-top:14px">① 재료</div>
+  <div data-step="2" class="a-rise" style="position:absolute;left:690px;top:870px;width:540px;text-align:center;font-size:34px;font-weight:800;border-top:4px solid #B7CBE0;padding-top:14px">② 고깔</div>
+  <div data-step="3" class="a-rise o" style="position:absolute;left:1260px;top:870px;width:540px;text-align:center;font-size:34px;font-weight:800;border-top:4px solid var(--orange);padding-top:14px">③ 완성</div>
+  <div class="waves"></div>
+</section>
+
+<!-- ===================== 10. 작동 실험 영상 ===================== -->
+<section class="slide dark" data-title="작동 실험 영상">
+  <div class="tag">07 작동 실험</div>
+  <div class="title">시제품 작동 영상</div>
+  <figure class="media vid" style="left:160px;top:240px;width:450px;height:800px;outline:3px solid var(--sky)" data-label="시제품 작동 영상 (assets/test.mp4)">
+    <video class="talk" src="media/test.mp4" controls playsinline preload="auto" onerror="this.parentNode.classList.add('missing')"></video>
+  </figure>
+  <div style="position:absolute;left:720px;top:320px;width:1080px;font-size:46px;font-weight:800;line-height:1.3">
+    <div data-step="1" class="a-right" style="display:flex;gap:30px;align-items:center;margin-bottom:90px"><span class="pill" style="background:var(--orange);color:#fff;font-size:44px;padding:12px 32px">1</span>물 붓기 시작</div>
+    <div data-step="2" class="a-right" style="display:flex;gap:30px;align-items:center;margin-bottom:90px"><span class="pill" style="background:var(--orange);color:#fff;font-size:44px;padding:12px 32px">2</span>물 높이 따라 고깔 상승</div>
+    <div data-step="3" class="a-right" style="display:flex;gap:30px;align-items:center"><span class="pill" style="background:var(--orange);color:#fff;font-size:44px;padding:12px 32px">3</span>비가 그치면 손으로 눌러 원상복구</div>
+  </div>
+  <div class="waves" style="opacity:.7"></div>
+</section>
+
+<!-- ===================== 12. 독창성 ===================== -->
+<section class="slide" data-title="독창성">
+  <figure class="media vid" style="left:0;top:0;width:1920px;height:1080px;border-radius:0;z-index:0" data-label="새 AI 침수 영상 (assets/ai-flood.mp4)">
+    <video class="talk" src="media/ai-flood.mp4" controls playsinline preload="auto" onerror="this.parentNode.classList.add('missing')"></video>
+  </figure>
+  <div style="position:absolute;left:0;top:0;width:1920px;height:300px;background:linear-gradient(rgba(11,37,69,.75),rgba(11,37,69,0));pointer-events:none;z-index:1"></div>
+  <div class="tag" style="z-index:2">08 작동 방식</div>
+  <div class="title" style="z-index:2;color:#fff;text-shadow:0 2px 10px rgba(0,0,0,.5)">작동 영상</div>
+  <div class="cap" style="left:auto;right:40px;top:1030px;z-index:2;color:#fff;text-shadow:0 1px 6px #000">※ 생성형 AI로 만든 영상</div>
+</section>
+
+<!-- ===================== 13. 유용성 · 기대효과 ===================== -->
+<section class="slide" data-title="유용성과 기대효과">
+  <div class="tag">09 기대효과</div>
+  <div class="title">다양한 장점이 있는 배수구 위치 알림팩</div>
+  <div style="position:absolute;left:120px;top:280px;width:1680px;display:flex;flex-wrap:wrap;justify-content:center;gap:36px">
+    <div class="card a-pop" data-step="1" style="position:relative;width:520px;height:290px;padding:34px 40px"><div style="font-size:70px;line-height:1">🔍</div><div style="font-size:44px;font-weight:900;margin-top:18px" class="b">실용성</div><div style="font-size:32px;margin-top:10px">배수구를 바로 찾을 수 있음</div></div>
+    <div class="card a-pop" data-step="2" style="position:relative;width:520px;height:290px;padding:34px 40px"><div style="font-size:70px;line-height:1">⚡</div><div style="font-size:44px;font-weight:900;margin-top:18px" class="b">경제성</div><div style="font-size:32px;margin-top:10px">전기 · 소모품 없이 다시 사용</div></div>
+    <div class="card a-pop" data-step="3" style="position:relative;width:520px;height:290px;padding:34px 40px"><div style="font-size:70px;line-height:1">🔧</div><div style="font-size:44px;font-weight:900;margin-top:18px" class="b">쉬운 설치</div><div style="font-size:32px;margin-top:10px">거의 모든 배수구에 설치</div></div>
+    <div class="card a-pop" data-step="4" style="position:relative;width:520px;height:290px;padding:34px 40px"><div style="font-size:70px;line-height:1">💰</div><div style="font-size:44px;font-weight:900;margin-top:18px" class="b">저렴한 단가</div><div style="font-size:32px;margin-top:10px">대량생산 가능</div></div>
+    <div class="card a-pop" data-step="5" style="position:relative;width:520px;height:290px;padding:34px 40px"><div style="font-size:70px;line-height:1">🛠️</div><div style="font-size:44px;font-weight:900;margin-top:18px" class="b">간단한 구조</div><div style="font-size:32px;margin-top:10px">고장이 적음</div></div>
+  </div>
+  <div class="waves"></div>
+</section>
+
+<!-- ===================== 14. 느낀 점 · 앞으로 ===================== -->
+<section class="slide dark" data-title="느낀 점과 앞으로">
+  <div class="tag">10 더 연구할 점</div>
+  <div class="title">한번 더 발전</div>
+  <div style="position:absolute;left:120px;top:270px;width:1000px">
+    <div style="font-size:36px;font-weight:900;color:var(--peach);margin-bottom:12px">더 연구할 점</div>
+    <div class="rs a-rise" data-step="1"><svg viewBox="0 0 150 100"><rect x="0" y="54" width="150" height="40" fill="#0B2545"/><g fill="#FFD54F"><rect x="6" y="72" width="18" height="3"/><rect x="40" y="72" width="18" height="3"/><rect x="74" y="72" width="18" height="3"/><rect x="108" y="72" width="18" height="3"/><rect x="142" y="72" width="18" height="3"/></g><rect x="0" y="50" width="150" height="5" fill="#8FA3B8"/><g transform="translate(112 48) scale(0.9)"><path d="M0 -40 L14 0 H-14Z" fill="#FF6D00"/><path d="M-5 -24 H5 L7 -17 H-7Z" fill="#fff"/><rect x="-18" y="0" width="36" height="6" rx="2" fill="#FFB27A"/></g><g><rect x="0" y="66" width="40" height="15" rx="5" fill="#9FD3F0"/><rect x="8" y="58" width="22" height="11" rx="4" fill="#9FD3F0"/><circle cx="9" cy="83" r="5" fill="#fff"/><circle cx="31" cy="83" r="5" fill="#fff"/><animateTransform attributeName="transform" type="translate" from="-50 0" to="160 0" dur="2.6s" repeatCount="indefinite"/></g></svg><div style="font-size:34px;font-weight:700">차로 인해 손상이 가지 않는 배치</div></div>
+    <div class="rs a-rise" data-step="2"><svg viewBox="0 0 150 100"><g><path d="M60 46 V34 a15 15 0 0 1 30 0 V46" fill="none" stroke="#9FD3F0" stroke-width="7"/><rect x="50" y="44" width="50" height="40" rx="7" fill="#FF6D00"/><circle cx="75" cy="60" r="5" fill="#0B2545"/><rect x="73" y="62" width="4" height="11" fill="#0B2545"/><animateTransform attributeName="transform" type="rotate" values="0 75 64;-9 75 64;9 75 64;-6 75 64;0 75 64;0 75 64" keyTimes="0;.1;.2;.3;.4;1" dur="2s" repeatCount="indefinite"/></g><text x="112" y="40" font-size="22" font-weight="900" fill="#FFB27A">✕<animate attributeName="opacity" values="0;1;1;0;0" keyTimes="0;.1;.35;.45;1" dur="2s" repeatCount="indefinite"/></text></svg><div style="font-size:34px;font-weight:700">장난으로 열 수 없는 구조</div></div>
+    <div class="rs a-rise" data-step="3"><svg viewBox="0 0 150 100"><g><circle cx="32" cy="34" r="13" fill="#FFD54F"/><g stroke="#FFD54F" stroke-width="3" stroke-linecap="round"><line x1="32" y1="10" x2="32" y2="15"/><line x1="32" y1="53" x2="32" y2="58"/><line x1="8" y1="34" x2="13" y2="34"/><line x1="51" y1="34" x2="56" y2="34"/><line x1="15" y1="17" x2="19" y2="21"/><line x1="45" y1="47" x2="49" y2="51"/><line x1="15" y1="51" x2="19" y2="47"/><line x1="45" y1="21" x2="49" y2="17"/><animateTransform attributeName="transform" type="rotate" from="0 32 34" to="360 32 34" dur="8s" repeatCount="indefinite"/></g></g><path d="M54 50 Q80 40 100 52" fill="none" stroke="#FFD54F" stroke-width="2.5" stroke-dasharray="5 5"><animate attributeName="stroke-dashoffset" from="20" to="0" dur="1s" repeatCount="indefinite"/></path><g transform="translate(112 88) scale(1.1)"><path d="M0 -40 L14 0 H-14Z" fill="#FF6D00"/><path d="M-5 -24 H5 L7 -17 H-7Z" fill="#fff"/><rect x="-18" y="0" width="36" height="6" rx="2" fill="#FFB27A"/></g><circle cx="112" cy="44" r="10" fill="#FF2A2A" opacity=".35"><animate attributeName="opacity" values=".6;0;.6" dur="1s" repeatCount="indefinite"/></circle><circle cx="112" cy="44" r="4" fill="#FF2A2A"><animate attributeName="fill" values="#FF2A2A;#5A0A0A;#FF2A2A" dur="1s" repeatCount="indefinite"/></circle></svg><div style="font-size:34px;font-weight:700">태양광 충전 불빛 → <mark class="hl">시인성 더 높이기</mark></div></div>
+    <div class="rs a-rise" data-step="4"><svg viewBox="0 0 150 100"><rect x="0" y="20" width="150" height="74" fill="#2F6FB0" opacity=".85"><animate attributeName="y" values="20;20;80;80;20" keyTimes="0;.2;.55;.85;1" dur="4s" repeatCount="indefinite"/><animate attributeName="height" values="74;74;14;14;74" keyTimes="0;.2;.55;.85;1" dur="4s" repeatCount="indefinite"/></rect><rect x="60" y="86" width="30" height="8" rx="2" fill="#9FB3C8"/><g><g><g transform="translate(75 0) scale(0.9)"><path d="M0 -40 L14 0 H-14Z" fill="#FF6D00"/><path d="M-5 -24 H5 L7 -17 H-7Z" fill="#fff"/><rect x="-18" y="0" width="36" height="6" rx="2" fill="#FFB27A"/></g><animateTransform attributeName="transform" type="translate" values="0 26;0 26;0 84;0 84;0 26" keyTimes="0;.2;.55;.85;1" dur="4s" repeatCount="indefinite"/></g></g><text x="126" y="40" font-size="22" font-weight="900" fill="#fff">↓<animate attributeName="opacity" values="0;0;1;0;0" keyTimes="0;.2;.4;.55;1" dur="4s" repeatCount="indefinite"/></text></svg><div style="font-size:34px;font-weight:700">물이 빠지면 자동으로 원상복구되는 구조</div></div>
+  </div>
+  <div class="card a-right" data-step="5" style="left:1180px;top:270px;width:620px;height:690px;background:#13335C;color:#fff;padding:36px 40px">
+    <div style="font-size:36px;font-weight:900;color:var(--sky)">구상하고 만들며 느낀 점</div>
+    <div style="font-size:30px;line-height:1.6;margin-top:24px">• <mark class="hl">'배수구가 어디 있는지'</mark> 같은 작은 정보도 침수 피해를 줄일 수 있다는 것을 알게 됨</div>
+    <div style="font-size:30px;line-height:1.6;margin-top:22px">• 1차 → 2차 → 최종 작품으로 고칠 때마다 더 나아져서, 실패해도 다시 고치는 것이 중요하다고 느낌</div>
+    <div style="font-size:30px;line-height:1.6;margin-top:22px">• 이 발명품이 상용화되어 홍수가 일어났을 때 <mark class="hl">피해를 줄여 주었으면</mark> 좋겠음</div>
+  </div>
+  <div class="waves" style="opacity:.8"></div>
+</section>
+
+<!-- ===================== 15. 마무리 ===================== -->
+<section class="slide dark" data-title="마무리">
+  <div class="waves big"></div>
+<svg class="pk" style="position:absolute;left:1460px;top:420px;width:300px;height:640px;overflow:visible" viewBox="0 0 300 640">
+    <defs>
+      <radialGradient id="ledG2"><stop offset="0" stop-color="#FF3B3B"/><stop offset="1" stop-color="#FF0000" stop-opacity="0"/></radialGradient>
+      <pattern id="ledG2b" width="50" height="18" patternUnits="userSpaceOnUse"><rect width="50" height="9" fill="#FF9A4D"/><rect y="9" width="50" height="9" fill="#FFD2AE"/></pattern>
+    </defs>
+    <!-- 물속 부분: 바닥의 막힌 배수구 · 본체 · 주름관 -->
+    <g opacity=".78">
+      <polygon points="18,632 58,584 296,584 262,632" fill="#2B3A4C" stroke="#9FB3C8" stroke-width="2"/>
+      <g stroke="#0E1621" stroke-width="6"><line x1="50" y1="626" x2="86" y2="590"/><line x1="78" y1="626" x2="114" y2="590"/><line x1="106" y1="626" x2="142" y2="590"/><line x1="134" y1="626" x2="170" y2="590"/><line x1="162" y1="626" x2="198" y2="590"/><line x1="190" y1="626" x2="226" y2="590"/><line x1="218" y1="626" x2="254" y2="590"/><line x1="246" y1="626" x2="278" y2="592"/></g>
+      <ellipse cx="62" cy="606" rx="17" ry="6" fill="#8B5A2B" transform="rotate(-14 62 606)"/>
+      <ellipse cx="236" cy="602" rx="15" ry="5" fill="#6B8E23" transform="rotate(16 236 602)"/>
+      <path d="M244 618 q8 -16 26 -9 q9 4 3 11 z" fill="#E8EEF4" stroke="#B7CBE0" stroke-width="1.5"/>
+      <ellipse cx="96" cy="624" rx="14" ry="5" fill="#A0522D" transform="rotate(-6 96 624)"/>
+      <ellipse cx="208" cy="626" rx="11" ry="4" fill="#556B2F"/>
+      <rect x="84" y="546" width="132" height="40" rx="9" fill="#0B2545" stroke="#9FD3F0" stroke-width="2"/>
+      <circle cx="100" cy="566" r="4.5" fill="#9FB3C8"/><circle cx="200" cy="566" r="4.5" fill="#9FB3C8"/>
+      <rect class="bel" x="125" y="226" width="50" height="322" rx="6" fill="url(#ledG2b)"/>
+    </g>
+    <!-- 수면에 뜬 고깔 + LED -->
+    <g class="top">
+      <ellipse cx="150" cy="222" rx="74" ry="12" fill="#FFB27A"/>
+      <path d="M150 20 L218 218 H82Z" fill="#FF6D00"/>
+      <path d="M130.2 80 L169.8 80 L178.05 105 L121.95 105Z M108.75 145 L191.25 145 L199.5 170 L100.5 170Z" fill="#fff"/>
+      <circle class="led-glow" cx="150" cy="20" r="30" fill="url(#ledG2)"/>
+      <circle class="led" cx="150" cy="20" r="8" fill="#FF1A1A" stroke="#7A0000" stroke-width="1.5"/>
+    </g>
+  </svg>
+  <div class="enter" style="--d:.2s;position:absolute;left:140px;top:150px;font-size:96px;font-weight:900;line-height:1.3;letter-spacing:-3px;color:var(--peach)">침수 피해 걱정마!<br>배수구 위치 알림팩</div>
+  <div class="enter" style="--d:.7s;position:absolute;left:140px;top:760px;font-size:120px;font-weight:900;color:#fff">감사합니다</div>
+</section>
+
+</div></div>
+
+<div id="progress"></div>
+<div id="counter"></div>
+<div id="timer" class="idle">05:00</div>
+<div id="help">→ / 스페이스 / 클릭: 다음 · ← 이전 · F 전체화면 · P 발표자 노트 창 · N 노트 보기 · W 웹캠 켜기/끄기 · E 사진 넣기 모드 · T 타이머 처음으로</div>
+<div id="editBar"><button id="btnEdit" type="button">✏️ 사진 넣기</button><button id="btnSave" type="button">💾 저장(내려받기)</button></div>
+<div id="editMsg">사진 넣기 모드 · 사진 칸을 클릭해 선택 · 끌어서 위치 이동 · ← → 로 슬라이드 이동 · 다 끝나면 💾 저장</div>
+<div id="slotBar"><button data-a="pick">🖼 바꾸기</button><button data-a="in">🔍＋ 확대</button><button data-a="out">🔍－ 축소</button><button data-a="fit">⬜ 채우기/전체보기</button><button data-a="reset">↺ 조정 초기화</button><button data-a="del" class="del">🗑 삭제</button></div>
+<input type="file" id="pickFile" style="display:none">
+<div id="notes"></div>
+<video id="camSrc" autoplay muted playsinline></video>
+<canvas id="cam"></canvas>
+
+<script>
+const PRISTINE='<!DOCTYPE html>'+String.fromCharCode(10)+document.documentElement.outerHTML;
+const NOTES = [
+`[10초] 안녕하세요. 물이 차오르면 스스로 떠올라 배수구 위치를 알려 주는 '배수구 위치 알림 팩'을 발표하겠습니다.`,
+`[20초] 올해 8월, 거제에 나흘 동안 956mm의 비가 내렸습니다. (클릭) 한 시간에 124.5mm, 200년에 한 번 있을 만한 비였습니다. (클릭) 도심 상가, 지하주차장, 도로가 물에 잠겼고 피해 신고만 2,574건이었습니다.`,
+`[20초] 배수구가 낙엽이나 쓰레기로 막히면 물이 역류하거나 빠지지 않아서, 침수 높이가 두 배 넘게 높아진다고 합니다. (클릭) 그런데 막힌 배수구를 치우려 해도, (클릭) 물이 차오르면 흙탕물에 가려 배수구가 어디 있는지 찾을 수 없습니다.`,
+`[25초] 이미 있는 방법들을 조사했습니다. (클릭×5) 거제시 반사지 표식은 흙이 묻으면 잘 안 보이고, 용인시 표시판도 깊은 물에서는 함께 잠깁니다. 투수 그레이팅은 덮개를 통째로 바꿔야 해서 비싸고, 맨홀 부표는 추락 예방용, 접이식 라바콘은 사람이 직접 펴야 합니다. (클릭) 나흘 전에는 행정안전부도 표준을 만들었지만 역시 바닥에 붙이는 스티커였습니다. 물이 찰수록 위로 떠오르는 표시는 없었습니다.`,
+`[25초] 그래서 네 가지 조건을 정했습니다. (클릭×4) 평소엔 납작하게, 전기 없이, 어디서나 잘 보이게, 여러 번 다시 쓸 수 있게. (클릭) 그리고 접었다 펴는 안전 고깔과 물에 뜨는 스티로폼을 합쳐 보았습니다. (클릭) 스스로 떠오르는 배수구 알림 표시입니다.`,
+`[40초 · 가장 중요] (클릭) 1차 작품은 부력으로 걸쇠가 열리고, 팩 안의 스티로폼이 올라가며 그 밑에 연결된 비닐이 올라가 고깔 모양을 만들었습니다. (클릭) 2차 작품에서는 줄을 연결해 스티로폼판이 좌우로 덜 흔들리게 했습니다. (클릭) 최종 작품은 스티로폼이 뜨고, 고깔이 펴지며 따라 올라갑니다.`,
+`[30초] 최종 작품입니다. (클릭) 물이 차면 고깔 머리가 떠오르고, (클릭) 주름관이 늘어나며 수면을 따라 올라갑니다. (클릭) 비가 그치면 손으로 눌러 원상복구합니다. ※ 아래 막대를 움직이면 질의응답 때 직접 보여 줄 수 있음.`,
+`[10초] 평소에는 배수구 옆 바닥에 고정되어 있다가, (클릭) 비가 많이 오면 물이 차오르며 자동으로 떠오릅니다. (클릭) 비가 그치면 손으로 눌러 원상복구합니다.`,
+`[15초] 시제품을 직접 만들었습니다. (클릭) 이런 재료를 준비해서, (클릭) 고깔을 만들고, (클릭) 이렇게 완성했습니다.`,
+`[25초] 시제품 작동 영상입니다. 영상을 재생하고 장면에 맞춰 클릭하세요. (클릭) 물을 붓기 시작하면 (클릭) 물 높이를 따라 고깔이 올라갑니다. (클릭) 비가 그치면 손으로 눌러 원상복구합니다.`,
+`[15초] 생성형 AI로 만든 영상으로 실제 도로에서 어떻게 작동하는지 보여 드리겠습니다.`,
+`[15초] 배수구 위치 알림팩의 기대효과입니다. (클릭) 배수구를 바로 찾을 수 있고, (클릭) 전기와 소모품 없이 다시 쓸 수 있으며, (클릭) 거의 모든 배수구에 쉽게 설치하고, (클릭) 대량생산으로 값이 싸고, (클릭) 구조가 간단해 고장이 적습니다.`,
+`[25초] 한번 더 발전시키고 싶은 점입니다. (클릭) 차로 인해 손상되지 않는 배치, (클릭) 장난으로 열 수 없는 구조, (클릭) 태양광 불빛으로 더 잘 보이게, (클릭) 물이 빠지면 자동으로 원상복구되는 구조를 연구하겠습니다. (클릭) 그리고 발명품을 구상하고 만들며 작은 정보도 피해를 줄일 수 있다는 것, 실패해도 다시 고치는 것이 중요하다는 것을 느꼈습니다. 이 발명품이 상용화되어 홍수가 일어났을 때 피해를 줄여 주었으면 좋겠습니다.`,
+`[5초] 침수 피해 걱정 마세요! 배수구 위치 알림팩이었습니다. 감사합니다.`
+];
+
+const slides=[...document.querySelectorAll('.slide')];
+let cur=0, step=0;
+const stage=document.getElementById('stage');
+function fit(){const s=Math.min(innerWidth/1920,innerHeight/1080);stage.style.transform=`scale(${s})`}
+addEventListener('resize',fit);fit();
+
+function maxStep(sl){let m=0;sl.querySelectorAll('[data-step]').forEach(e=>m=Math.max(m,+e.dataset.step));return m}
+function countUp(el){const to=+el.dataset.to,dec=+(el.dataset.dec||0);const t0=performance.now();const D=1200;
+  (function f(t){const p=Math.min(1,(t-t0)/D);const e=1-Math.pow(1-p,3);el.textContent=(to*e).toFixed(dec);if(p<1)requestAnimationFrame(f)})(t0)}
+function applyStep(sl,s,animate){
+  sl.querySelectorAll('[data-step]').forEach(e=>{
+    const on=+e.dataset.step<=s; const was=e.classList.contains('shown');
+    e.classList.toggle('shown',on);
+    if(on&&!was&&animate){e.querySelectorAll('.count').forEach(countUp)}
+    if(on&&!animate){e.querySelectorAll('.count').forEach(c=>c.textContent=(+c.dataset.to).toFixed(+(c.dataset.dec||0)))}
+    if(!on){e.querySelectorAll('.count').forEach(c=>c.textContent='0')}
+  });
+  if(sl.id==='s-sim')simStep(s);
+}
+function show(i,s,animate=true){
+  slides.forEach((sl,k)=>{sl.classList.toggle('active',k===i);sl.classList.toggle('past',k<i);
+    if(k!==i)sl.querySelectorAll('video').forEach(v=>{if(!v.loop)v.pause()})});
+  const sl=slides[i];
+  if(i!==cur){ // restart entrance animations
+    sl.querySelectorAll('.enter').forEach(e=>{e.style.animation='none';e.offsetHeight;e.style.animation=''});
+  }
+  if(i!==cur){sl.querySelectorAll('video.talk').forEach(v=>{try{v.currentTime=0;v.muted=false;const p=v.play();if(p)p.catch(()=>{})}catch(e){}})}
+  cur=i;step=s;applyStep(sl,s,animate);
+  document.getElementById('progress').style.width=((i+1)/slides.length*100)+'%';
+  document.getElementById('counter').textContent=`${i+1} / ${slides.length}`;
+  document.getElementById('notes').textContent=`[${i+1}. ${sl.dataset.title}]  단계 ${s}/${maxStep(sl)}\n\n`+(NOTES[i]||'');
+  updatePresenter();
+  try{history.replaceState(null,'','#'+(i+1))}catch(e){}
+}
+function next(){startTimer();const m=maxStep(slides[cur]);if(step<m)show(cur,step+1);else if(cur<slides.length-1)show(cur+1,0)}
+function prev(){if(step>0)show(cur,step-1,false);else if(cur>0)show(cur-1,maxStep(slides[cur-1]),false)}
+addEventListener('keydown',e=>{
+  if(e.target.tagName==='INPUT')return;
+  if(['ArrowRight','PageDown',' ','Enter'].includes(e.key)){e.preventDefault();next()}
+  else if(['ArrowLeft','PageUp','Backspace'].includes(e.key)){e.preventDefault();prev()}
+  else if(e.key==='Home')show(0,0);
+  else if(e.key==='End')show(slides.length-1,maxStep(slides[slides.length-1]),false);
+  else if(e.key==='f'||e.key==='F'){document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen()}
+  else if(e.key==='n'||e.key==='N'){document.getElementById('notes').classList.toggle('on')}
+  else if(e.key==='p'||e.key==='P'){openPresenter()}
+  else if(e.key==='w'||e.key==='W'){toggleCam()}
+  else if(e.key==='e'||e.key==='E'){toggleEdit()}
+  else if(e.key==='t'||e.key==='T'){resetTimer()}
+});
+document.getElementById('viewport').addEventListener('click',e=>{
+  if(document.body.classList.contains('editing'))return;
+  if(e.target.closest('video,input,#simCtl'))return; next();
+});
+setTimeout(()=>document.getElementById('help').style.opacity=0,6000);
+
+/* ---------- presenter window ---------- */
+let pw=null,t0=null;
+function openPresenter(){
+  pw=window.open('','presenter','width=900,height=640');
+  if(!pw)return alert('팝업이 차단되었습니다. 팝업을 허용해 주세요.');
+  pw.document.write(`<!doctype html><meta charset="utf-8"><title>발표자 노트</title>
+  <body style="margin:0;font-family:'Malgun Gothic',sans-serif;background:#0B2545;color:#fff">
+  <div style="display:flex;justify-content:space-between;padding:16px 24px;background:#13335C;font-size:20px">
+   <b id="pos"></b><span>경과 <b id="tm" style="color:#FFB27A">0:00</b></span></div>
+  <div id="nt" style="padding:20px 28px;font-size:26px;line-height:1.7;white-space:pre-wrap"></div>
+  <div id="nx" style="padding:0 28px 20px;color:#9FD3F0;font-size:18px"></div>
+  <div style="padding:0 28px;color:#7f97b2;font-size:15px">이 창에서도 → ← 키로 넘길 수 있습니다.</div></body>`);
+  pw.document.close();
+  pw.addEventListener('keydown',e=>{if(['ArrowRight',' ','PageDown'].includes(e.key)){e.preventDefault();next()}else if(['ArrowLeft','PageUp'].includes(e.key)){e.preventDefault();prev()}});
+  t0=Date.now();updatePresenter();
+}
+function updatePresenter(){
+  if(!pw||pw.closed)return;const d=pw.document;const sl=slides[cur];
+  d.getElementById('pos').textContent=`${cur+1}/${slides.length}  ${sl.dataset.title}  · 단계 ${step}/${maxStep(sl)}`;
+  d.getElementById('nt').textContent=NOTES[cur]||'';
+  d.getElementById('nx').textContent=cur<slides.length-1?`다음: ${slides[cur+1].dataset.title}`:'마지막 슬라이드';
+}
+setInterval(()=>{if(pw&&!pw.closed&&t0){const s=Math.floor((Date.now()-t0)/1000);const el=pw.document.getElementById('tm');el.textContent=`${Math.floor(s/60)}:${String(s%60).padStart(2,'0')}`;el.style.color=s>=300?'#ff6b6b':'#FFB27A'}},500);
+
+/* ---------- structure simulator ---------- */
+const W=document.getElementById('simWater'),B=document.getElementById('simBellows'),H=document.getElementById('simHead'),
+      R=document.getElementById('simRange'),V=document.getElementById('simVal'),ST=document.getElementById('simState'),
+      LH=document.getElementById('lHead'),LB=document.getElementById('lBel');
+(function ruler(){const r=document.createElement('div');r.className='ruler';for(let k=0;k<=10;k++){const i=document.createElement('i');i.style.top=(540-k*54)+'px';if(k%2===0)i.style.width='34px';r.appendChild(i)}document.getElementById('sim').appendChild(r)})();
+function simSet(p){ // p: 0..100
+  const groundTop=600, maxH=520; const h=p/100*maxH; W.style.height=h+'px';
+  const surface=groundTop-h; const folded=p<6;
+  H.classList.toggle('folded',folded);
+  if(folded){H.style.top=(560-200)+'px';B.style.height='0px';ST.textContent='평소: 납작하게 접힘';ST.style.color='#5B6B7F'}
+  else{const headTop=surface-190;H.style.top=headTop+'px';B.style.height=Math.max(0,(560-surface)-6)+'px';
+       ST.textContent=p>=95?'물이 아주 깊어도 수면 위!':'물이 차오름 → 떠오름';ST.style.color=p>=95?'#FF6D00':'#1E6FB8'}
+  LH.style.top=(folded?400:Math.max(10,surface-170))+'px';
+  LB.style.top=(folded?480:Math.min(470,surface+((560-surface)/2)-20))+'px';
+  LB.style.opacity=folded?0:1;
+  R.value=p;V.textContent=Math.round(p)+'%';
+}
+R.addEventListener('input',()=>simSet(+R.value));
+function simStep(s){simSet([0,40,85,0,0][s]??0)}
+simSet(0);
+
+/* ---------- webcam (W): 배경 지우고 사람만 (가볍게: GPU · 작은 분석 화면 · 초당 15번) ---------- */
+const MP='https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14';
+const MODEL='https://storage.googleapis.com/mediapipe-models/image_segmenter/selfie_multiclass_256x256/float32/latest/selfie_multiclass_256x256.tflite';
+const SW=256, SH=192, OW=480, OH=360, FPS=15;
+let camStream=null, seg=null, segTried=false, camTimer=0, bgIdx=0;
+const camV=document.getElementById('camSrc'), camC=document.getElementById('cam'), camX=camC.getContext('2d');
+camC.width=OW; camC.height=OH;
+const sC=document.createElement('canvas'); sC.width=SW; sC.height=SH; const sX=sC.getContext('2d',{willReadFrequently:true});
+const mC=document.createElement('canvas'); mC.width=SW; mC.height=SH; const mX=mC.getContext('2d'); const mImg=mX.createImageData(SW,SH);
+for(let i=0;i<SW*SH;i++){mImg.data[i*4]=mImg.data[i*4+1]=mImg.data[i*4+2]=255}
+async function loadSeg(){
+  if(segTried)return seg; segTried=true;
+  try{
+    const {FilesetResolver,ImageSegmenter}=await import(MP+'/vision_bundle.mjs');
+    const fs=await FilesetResolver.forVisionTasks(MP+'/wasm');
+    const opt=d=>({baseOptions:{modelAssetPath:MODEL,delegate:d},runningMode:'VIDEO',outputConfidenceMasks:true,outputCategoryMask:false});
+    try{seg=await ImageSegmenter.createFromOptions(fs,opt('GPU'))}catch(e){seg=await ImageSegmenter.createFromOptions(fs,opt('CPU'))}
+    const labels=(seg.getLabels&&seg.getLabels())||[]; const k=labels.findIndex(l=>/background/i.test(l)); bgIdx=k>=0?k:0;
+  }catch(e){console.warn('배경 지우기 불러오기 실패 → 네모 화면으로 표시',e);seg=null}
+  return seg;
+}
+function drawCam(){
+  if(!camStream)return;
+  if(camV.videoWidth){
+    if(seg){
+      sX.drawImage(camV,0,0,SW,SH);
+      seg.segmentForVideo(sC,performance.now(),r=>{
+        const m=r.confidenceMasks[bgIdx].getAsFloat32Array(), d=mImg.data; // 배경일 확률 → 사람 = 1 - 배경
+        for(let i=0;i<m.length;i++){let a=(0.65-m[i])/0.4;d[i*4+3]=a<=0?0:a>=1?255:a*255}
+      });
+      mX.putImageData(mImg,0,0);
+      camX.globalCompositeOperation='source-over'; camX.clearRect(0,0,OW,OH);
+      camX.drawImage(camV,0,0,OW,OH);
+      camX.globalCompositeOperation='destination-in'; camX.drawImage(mC,0,0,OW,OH);
+      camX.globalCompositeOperation='source-over';
+    }else{camX.drawImage(camV,0,0,OW,OH)}
+  }
+  camTimer=setTimeout(drawCam,1000/FPS);
+}
+async function toggleCam(){
+  if(camStream){clearTimeout(camTimer);camStream.getTracks().forEach(t=>t.stop());camStream=null;camV.srcObject=null;camC.classList.remove('on');return}
+  try{camStream=await navigator.mediaDevices.getUserMedia({video:{width:640,height:480},audio:false})}
+  catch(err){return alert('웹캠을 켤 수 없습니다. 브라우저 주소창의 카메라 권한을 허용해 주세요. ('+err.name+')')}
+  camV.srcObject=camStream; await camV.play().catch(()=>{});
+  await loadSeg();
+  camC.classList.toggle('plain',!seg); camC.classList.add('on'); drawCam();
+}
+
+/* ---------- 발표 시간 5분 카운트다운 (처음 '다음'을 누르면 시작) ---------- */
+const TLIMIT=5*60, TEL=document.getElementById('timer'); let tStart=0, tInt=0;
+function fmt(sec){const a=Math.abs(sec);return (sec<0?'-':'')+String(Math.floor(a/60)).padStart(2,'0')+':'+String(a%60).padStart(2,'0')}
+function tickTimer(){const left=TLIMIT-Math.floor((Date.now()-tStart)/1000);TEL.textContent=fmt(left);
+  TEL.classList.toggle('warn',left<=60&&left>0);TEL.classList.toggle('over',left<0)}
+function startTimer(){if(tStart)return;tStart=Date.now();TEL.classList.remove('idle');tickTimer();tInt=setInterval(tickTimer,250)}
+function resetTimer(){clearInterval(tInt);tStart=0;TEL.textContent=fmt(TLIMIT);TEL.className='idle'}
+/* ---------- 연속촬영 사진 자동 반복 ---------- */
+document.querySelectorAll('.media.flip').forEach(f=>{
+  const step=()=>{ if(!f.classList.contains('flip'))return; const im=[...f.querySelectorAll('img')]; if(im.length<2)return;
+    const i=im.findIndex(x=>x.classList.contains('on')); im.forEach(x=>x.classList.remove('on')); im[(i+1)%im.length].classList.add('on');
+    const last=(i+1)%im.length===im.length-1; setTimeout(step,(+f.dataset.int||700)*(last?2.2:1)); };
+  setTimeout(step,+f.dataset.int||700);
+});
+function unflip(f){ if(!f.classList.contains('flip'))return; const im=[...f.querySelectorAll('img')]; im.slice(1).forEach(x=>x.remove()); im[0].classList.remove('on'); f.classList.remove('flip'); }
+/* ---------- 사진 넣기 · 조정 · 삭제 · 저장 ---------- */
+const slots=[...document.querySelectorAll('figure.media')], srcChanged=new Map(), touched=new Set();
+let dirty=false, sel=null;
+const pick=document.getElementById('pickFile'), bar=document.getElementById('slotBar');
+const mediaEl=f=>f.querySelector('img,video');
+function getAdj(f){const el=mediaEl(f),d=el.dataset;
+  return {fit:d.fit||(f.classList.contains('contain')?'contain':'cover'),z:+(d.z||1),x:+(d.x||50),y:+(d.y||50)}}
+function setAdj(f,o){const el=mediaEl(f);
+  el.dataset.fit=o.fit;el.dataset.z=o.z;el.dataset.x=o.x;el.dataset.y=o.y;
+  el.style.objectFit=o.fit;el.style.objectPosition=o.x+'% '+o.y+'%';
+  el.style.transformOrigin=o.x+'% '+o.y+'%';el.style.transform=o.z===1?'':'scale('+o.z+')';
+  touched.add(slots.indexOf(f));dirty=true}
+function clearAdj(f){const el=mediaEl(f);['fit','z','x','y'].forEach(k=>delete el.dataset[k]);
+  el.style.objectFit=el.style.objectPosition=el.style.transformOrigin=el.style.transform='';
+  touched.add(slots.indexOf(f));dirty=true}
+function placeBar(){
+  if(!sel){bar.classList.remove('on');return}
+  bar.classList.add('on');const r=sel.getBoundingClientRect(),bw=bar.offsetWidth,bh=bar.offsetHeight;
+  let x=Math.min(Math.max(8,r.left+r.width/2-bw/2),innerWidth-bw-8), y=r.bottom+8;
+  if(y+bh>innerHeight-8)y=Math.max(8,r.top-bh-8);
+  bar.style.left=x+'px';bar.style.top=y+'px';
+}
+function select(f){if(sel)sel.classList.remove('sel');sel=f;if(f)f.classList.add('sel');placeBar()}
+function openPick(f){const isVid=!!f.querySelector('video');pick.accept=isVid?'video/*':'image/*';pick.value='';pick.click()}
+function toggleEdit(){
+  const on=document.body.classList.toggle('editing');
+  document.getElementById('btnEdit').classList.toggle('on',on);
+  document.getElementById('btnEdit').textContent=on?'✅ 넣기 끝':'✏️ 사진 넣기';
+  if(!on)select(null);
+}
+document.getElementById('btnEdit').addEventListener('click',toggleEdit);
+document.getElementById('btnSave').addEventListener('click',saveFile);
+addEventListener('resize',placeBar);
+const _show=show; show=function(){select(null);return _show.apply(this,arguments)};
+
+let drag=null, justDragged=false;
+document.addEventListener('pointerdown',e=>{
+  if(!document.body.classList.contains('editing'))return;
+  const f=e.target.closest('figure.media');
+  if(!f||f!==sel||f.classList.contains('missing'))return;
+  e.preventDefault();const r=f.getBoundingClientRect(),o=getAdj(f);
+  drag={f,sx:e.clientX,sy:e.clientY,w:r.width,h:r.height,o,moved:false};
+},true);
+addEventListener('pointermove',e=>{
+  if(!drag)return;const dx=e.clientX-drag.sx,dy=e.clientY-drag.sy;
+  if(!drag.moved&&Math.hypot(dx,dy)<4)return;drag.moved=true;
+  const k=150/Math.max(1,drag.o.z);
+  const o={...drag.o,x:Math.round(Math.min(100,Math.max(0,drag.o.x-dx/drag.w*k))),y:Math.round(Math.min(100,Math.max(0,drag.o.y-dy/drag.h*k)))};
+  setAdj(drag.f,o);
+});
+addEventListener('pointerup',()=>{if(drag&&drag.moved)justDragged=true;drag=null});
+
+document.addEventListener('click',e=>{
+  if(!document.body.classList.contains('editing'))return;
+  if(e.target.closest('#slotBar,#editBar'))return;
+  const f=e.target.closest('figure.media');
+  if(justDragged){justDragged=false;if(f){e.preventDefault();e.stopPropagation()}return}
+  if(!f){select(null);return}
+  e.preventDefault();e.stopPropagation();
+  const first=sel!==f; select(f);
+  if(f.classList.contains('missing')&&first)openPick(f);
+},true);
+
+bar.addEventListener('click',e=>{
+  const b=e.target.closest('button');if(!b||!sel)return;const f=sel,a=b.dataset.a,o=getAdj(f);
+  if(a==='pick')openPick(f);
+  else if(a==='in')setAdj(f,{...o,z:Math.min(4,+(o.z+0.1).toFixed(2))});
+  else if(a==='out')setAdj(f,{...o,z:Math.max(1,+(o.z-0.1).toFixed(2))});
+  else if(a==='fit')setAdj(f,{...o,fit:o.fit==='cover'?'contain':'cover'});
+  else if(a==='reset')clearAdj(f);
+  else if(a==='del'){
+    if(!confirm('이 칸의 사진(영상)을 지울까요?'))return;
+    unflip(f);const el=mediaEl(f);el.removeAttribute('src');if(el.tagName==='VIDEO')el.load();
+    clearAdj(f);f.classList.add('missing');srcChanged.set(slots.indexOf(f),null);dirty=true;
+  }
+  placeBar();
+});
+
+pick.addEventListener('change',()=>{
+  const file=pick.files[0], f=sel; if(!file||!f)return;
+  const isVid=!!f.querySelector('video');
+  if(isVid&&file.size>150*1024*1024&&!confirm('영상이 '+Math.round(file.size/1048576)+'MB로 큽니다. 저장 파일이 매우 커질 수 있어요. 계속할까요?'))return;
+  const r=new FileReader();
+  r.onload=()=>{
+    unflip(f);const el=mediaEl(f); el.src=r.result; f.classList.remove('missing');
+    if(isVid)el.load();
+    clearAdj(f); srcChanged.set(slots.indexOf(f),r.result); dirty=true; placeBar();
+  };
+  r.readAsDataURL(file);
+});
+
+function saveFile(){
+  const doc=new DOMParser().parseFromString(PRISTINE,'text/html');
+  const out=[...doc.querySelectorAll('figure.media')];
+  out.forEach((of,i)=>{
+    const el=of.querySelector('img,video'), live=mediaEl(slots[i]); if(!el)return;
+    if(srcChanged.has(i)&&of.classList.contains('flip')){[...of.querySelectorAll('img')].slice(1).forEach(x=>x.remove());el.classList.remove('on');of.classList.remove('flip')}
+    if(srcChanged.has(i)){const v=srcChanged.get(i); v===null?el.removeAttribute('src'):el.setAttribute('src',v)}
+    if(touched.has(i)||srcChanged.has(i)){
+      ['fit','z','x','y'].forEach(k=>{const v=live.dataset[k]; v==null?el.removeAttribute('data-'+k):el.setAttribute('data-'+k,v)});
+      const st=live.getAttribute('style'); st?el.setAttribute('style',st):el.removeAttribute('style');
+    }
+    of.classList.toggle('missing',!el.getAttribute('src'));
+    of.classList.remove('sel');
+  });
+  const html='<!DOCTYPE html>\n'+doc.documentElement.outerHTML;
+  const a=document.createElement('a');
+  a.href=URL.createObjectURL(new Blob([html],{type:'text/html'}));
+  a.download='배수구알림팩_발표.html'; document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(()=>URL.revokeObjectURL(a.href),10000);
+  dirty=false;
+  alert('저장했습니다. 내려받은 「배수구알림팩_발표.html」 파일을 열면 넣은 사진과 조정이 들어 있습니다.\n(다운로드 폴더를 확인하세요)');
+}
+addEventListener('beforeunload',e=>{if(dirty){e.preventDefault();e.returnValue=''}});
+
+/* start */
+const h=parseInt(location.hash.slice(1));show(h>=1&&h<=slides.length?h-1:0,0);
+</script>
+</body>
+</html>
